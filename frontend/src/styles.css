@@ -315,3 +315,10 @@ nav a:hover::after { transform: scaleX(1); }
   .scan-status { padding: 12px 14px; }
   .scan-status p { font-size: 11px; margin-bottom: 6px; }
 }
+
+/* The panel sits in the flow on a phone, so the box has to grow to hold it
+   instead of the panel spilling over the headline. */
+@media (max-width: 900px) {
+  .hero-visual:has(.scan-status) { height: auto; }
+  .hero-visual:has(.scan-status) canvas { height: 168px; }
+}
