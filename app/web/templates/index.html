@@ -17,10 +17,42 @@
         <label class="sr-only" for="target">Site address</label>
         <input id="target" name="target" type="text" inputmode="url" autocomplete="url"
                placeholder="https://your-domain.com" value="{{ prefill }}" required>
-        <button type="submit" id="start-button">Start</button>
+        <button type="submit" id="start-button">Scan</button>
       </form>
+
+      <fieldset class="mode-picker" id="mode-picker">
+        <legend>How should we test it?</legend>
+        <label class="mode-option">
+          <input type="radio" name="mode" value="external" checked>
+          <span class="mode-name">External test</span>
+          <span class="mode-note">From outside, the way any stranger sees the site. No credentials, no privileged access.</span>
+        </label>
+        <label class="mode-option">
+          <input type="radio" name="mode" value="internal">
+          <span class="mode-name">Internal test</span>
+          <span class="mode-note">From inside, with access only you have. Finds what an outsider cannot see.</span>
+        </label>
+      </fieldset>
+
+      <div class="credential-box" id="credential-box" hidden>
+        <label for="credential">Session cookie or token</label>
+        <input id="credential" type="password" autocomplete="off" spellcheck="false"
+               placeholder="session=... or a bearer token">
+        <p class="credential-note">
+          Held in memory for this one scan. Never written to the database, the report, the log or the
+          PDF, and anything quoted from an authenticated response is redacted before a finding is built.
+        </p>
+      </div>
+
+      <details class="stack-box">
+        <summary>What does the site run? <span class="muted">Optional. It only changes how findings are read.</span></summary>
+        <label class="sr-only" for="stack">Declared stack</label>
+        <input id="stack" type="text" placeholder="Next.js, FastAPI, Nginx, GitHub Pages">
+      </details>
+
       <p class="hero-hint">
-        You will prove ownership with a DNS TXT record or a small file before anything is scanned.
+        Paste the address and the scan starts. You will prove ownership with a DNS TXT record or a
+        small file before anything is fetched.
         {% if has_demo %}No site of your own? <a href="/demo">Open the sample report</a>.{% endif %}
       </p>
 
@@ -106,7 +138,7 @@
       </div>
       <dl class="limits-list">
         <div><dt>Scope</dt><dd>Passive review of publicly served responses</dd></div>
-        <div><dt>Not tested</dt><dd>Authentication, injection, business logic, server internals</dd></div>
+        <div><dt>Not tested</dt><dd>Injection, business logic, server internals. External mode does not log in; internal mode covers what a signed-in user sees.</dd></div>
         <div><dt>Verification</dt><dd>DNS TXT record or /.well-known/posture-verify.txt</dd></div>
       </dl>
     </div>

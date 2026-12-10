@@ -25,6 +25,7 @@ class AuditBody(TargetBody):
     force: bool = False
     mode: str = Field("external", description="'external' (as a stranger sees it) or 'internal' (as a signed-in user)")
     credentials: CredentialBody | None = None
+    stack: str = Field("", description="What the site runs, comma separated. Used to read findings against the stack.")
 
 
 @router.post("/targets")
@@ -59,7 +60,11 @@ async def create_audit(body: AuditBody, services: Services = Depends(get_service
         except ValueError as exc:
             raise InvalidTarget(str(exc)) from exc
     outcome = await services.audit.run(
-        target, force=body.force, mode=body.mode, credentials=credentials
+        target,
+        force=body.force,
+        mode=body.mode,
+        credentials=credentials,
+        declared_stack=tuple(part.strip() for part in body.stack.split(",") if part.strip()),
     )
     report = outcome.report
     return {

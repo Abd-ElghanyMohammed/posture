@@ -53,6 +53,7 @@ class AuditService:
         force: bool = False,
         mode: str = "external",
         credentials: object | None = None,
+        declared_stack: tuple[str, ...] = (),
     ) -> AuditOutcome:
         if mode not in ("external", "internal"):
             raise ModeRequiresCredentials("Unknown scan mode.")
@@ -112,6 +113,7 @@ class AuditService:
             "scanners": [scanner.name for scanner in scanners],
             "mode": mode,
             "credentials_used": credentials is not None,
+            "declared_stack": list(declared_stack),
             "scanner_errors": errors,
             "page": {
                 "status": page.status,

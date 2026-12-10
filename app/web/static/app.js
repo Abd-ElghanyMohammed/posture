@@ -53,7 +53,9 @@
     }).then(function (response) {
       return response.json().catch(function () { return {}; }).then(function (data) {
         if (!response.ok) {
-          throw new Error(data.error || ("Request failed with status " + response.status));
+          var failure = new Error(data.error || ("Request failed with status " + response.status));
+          failure.status = response.status;
+          throw failure;
         }
         return data;
       });
@@ -69,11 +71,61 @@
     button.disabled = false;
   }
 
+  function chosenMode() {
+    var picked = document.querySelector('input[name="mode"]:checked');
+    return picked ? picked.value : "external";
+  }
+
+  function credentialValue() {
+    var field = document.getElementById("credential");
+    return field ? (field.value || "").trim() : "";
+  }
+
+  function stackValue() {
+    var field = document.getElementById("stack");
+    return field ? (field.value || "").trim() : "";
+  }
+
+  function payload(target) {
+    var body = { url: target, mode: chosenMode(), stack: stackValue() };
+    var secret = credentialValue();
+    if (body.mode === "internal" && secret) {
+      body.credentials = {
+        kind: secret.indexOf("=") !== -1 ? "cookie" : "bearer",
+        value: secret
+      };
+    }
+    return body;
+  }
+
   function runAudit(target) {
-    busy("Running the audit. This takes a few seconds.");
-    post("/api/audits", { url: target }).then(function (data) {
+    if (chosenMode() === "internal" && !credentialValue()) {
+      setStatus("An internal scan needs a session cookie or token.", "error");
+      var box = document.getElementById("credential-box");
+      if (box) { box.hidden = false; }
+      var field = document.getElementById("credential");
+      if (field) { field.focus(); }
+      return;
+    }
+    busy("Scanning " + target + ". This takes a few seconds.");
+    post("/api/audits", payload(target)).then(function (data) {
       setStatus("Report ready. Opening it now.", "ok");
       window.location.href = data.report_url;
+    }).catch(function (error) {
+      if (error.status === 403) {
+        // Not verified yet: show the proof step in the same flow.
+        showProof(target);
+        return;
+      }
+      idle();
+      setStatus(error.message, "error");
+    });
+  }
+
+  function showProof(target) {
+    post("/api/targets", { url: target }).then(function (data) {
+      if (data.verified) { runAudit(target); return; }
+      renderVerification(data.target, data);
     }).catch(function (error) {
       idle();
       setStatus(error.message, "error");
@@ -126,7 +178,8 @@
       busy("Checking DNS and the verification file.");
       post("/api/targets/verify", { url: target }).then(function (result) {
         if (result.verified) {
-          renderRun(target);
+          // Proof passed: the scan starts by itself, no second button.
+          runAudit(target);
           return;
         }
         idle();
@@ -159,16 +212,13 @@
       return;
     }
     current = target;
-    busy("Checking the address.");
-    post("/api/targets", { url: target }).then(function (data) {
-      if (data.verified) {
-        renderRun(data.target);
-      } else {
-        renderVerification(data.target, data);
-      }
-    }).catch(function (error) {
-      idle();
-      setStatus(error.message, "error");
+    runAudit(target);
+  });
+
+  document.querySelectorAll('input[name="mode"]').forEach(function (radio) {
+    radio.addEventListener("change", function () {
+      var box = document.getElementById("credential-box");
+      if (box) { box.hidden = chosenMode() !== "internal"; }
     });
   });
 
