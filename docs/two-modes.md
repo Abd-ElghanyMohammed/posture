@@ -64,3 +64,14 @@ This is the part that has to be honest, because an audit tool that holds a login
 3. Internal scanner: authenticated fetch, header and cookie checks on the authenticated response, logout invalidation check.
 4. UI: proof first, then the mode choice with the credential notice, then the report labelled by mode.
 5. The same shapes in the React front end.
+
+## One input: paste and go
+
+The product has one field, not a wizard:
+
+1. He pastes a URL.
+2. If that target is already verified, the **external** scan starts immediately and the report appears. No button, no confirmation.
+3. If it is not verified, the proof step appears in the same flow, in place of the results: the exact TXT record or file to place, a "check now" that polls, and the moment proof passes the scan starts by itself.
+4. His declared stack and tools sit in the same flow, so findings are read against what he actually runs: a finding that touches something in his stack is marked and ranked against it, and one that does not is not dressed up as urgent.
+
+Automatic never means unverified. The client may ask for an immediate scan, but the server decides: `AuditService.run()` refuses with `TargetNotVerified` before it touches the network, and the UI shows that refusal as the proof step, not as an error. The scan-start trigger is a request, the gate is the service.
