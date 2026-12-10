@@ -3,7 +3,23 @@
 {% block description %}Security audit of {{ report.target.host }}: grade {{ report.grade }}, {{ total }} findings.{% endblock %}
 
 {% block content %}
+{% set skin = report.theme_obj %}
+<style>
+  :root {
+    --accent: {{ skin.accent }};
+    --accent-dark: {{ skin.primary }};
+  }
+</style>
 <main class="report-shell">
+  <div class="theme-rule" style="background: {{ skin.primary }};"></div>
+  {% if skin.company or skin.logo %}
+  <div class="theme-band" style="background: {{ skin.primary }}; color: {{ skin.header_ink }};">
+    <div class="shell theme-band-inner">
+      {% if skin.logo %}<img class="theme-logo" src="{{ skin.logo }}" alt="{{ skin.company or 'Logo' }}">{% endif %}
+      {% if skin.company %}<span class="theme-company">{{ skin.company }}</span>{% endif %}
+    </div>
+  </div>
+  {% endif %}
   <div class="shell">
 
     <div class="report-top">
@@ -140,5 +156,8 @@
     </section>
 
   </div>
+  {% if skin.footer %}
+  <p class="theme-footer">{{ skin.footer }}</p>
+  {% endif %}
 </main>
 {% endblock %}

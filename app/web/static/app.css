@@ -463,3 +463,12 @@ a:hover { color: var(--accent); }
   font-size: 14px;
   background: var(--card);
 }
+
+/* Report theme band: the only place a chosen palette touches the page. */
+.theme-band { margin-bottom: 24px; }
+.theme-band-inner { display: flex; align-items: center; gap: 12px; padding: 14px 0; }
+.theme-logo { height: 28px; width: auto; display: block; }
+.theme-company { font-weight: 650; letter-spacing: .01em; }
+.theme-footer { max-width: 720px; margin: 28px auto 0; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+.theme-rule { height: 6px; border-radius: 3px; margin-bottom: 18px; }
+.report-shell .eyebrow { color: var(--accent-dark); }

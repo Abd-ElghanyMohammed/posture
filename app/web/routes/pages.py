@@ -35,11 +35,17 @@ async def index(request: Request, services: Services = Depends(get_services)):
 
 
 @router.get("/demo")
-async def demo(services: Services = Depends(get_services)):
-    """Run (or reuse) the audit of the operator's own site and open the report."""
+async def demo(theme: str = "", services: Services = Depends(get_services)):
+    """Run (or reuse) the audit of the operator's own site and open the report.
+
+    ?theme=forest shows the same findings under another skin, which is how the
+    templates can be compared without running five scans.
+    """
     for entry in services.settings.demo_targets:
         target = Target.parse(entry)
         outcome = await services.audit.run(target)
+        if theme:
+            outcome.report.theme = {"id": theme}
         return RedirectResponse(f"/report?t={outcome.report.token}", status_code=303)
     raise NotFound("No demo target is configured on this deployment.")
 

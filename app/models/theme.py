@@ -131,6 +131,10 @@ def from_payload(payload: dict | None) -> Theme:
         return preset(None)
     if isinstance(payload, str):
         return preset(payload)
+    if payload.get("id") in PRESET_MAP and not any(
+        payload.get(key) for key in ("primary", "accent", "company", "footer", "logo")
+    ):
+        return preset(payload["id"])
     theme_id = (payload.get("id") or "custom").strip()[:32]
     base = preset(payload.get("base") or DEFAULT_THEME_ID)
     custom = replace(
