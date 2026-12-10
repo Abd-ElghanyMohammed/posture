@@ -55,6 +55,7 @@ class AuditService:
         credentials: object | None = None,
         declared_stack: tuple[str, ...] = (),
         theme: dict | None = None,
+        on_stage: object | None = None,
     ) -> AuditOutcome:
         if mode not in ("external", "internal"):
             raise ModeRequiresCredentials("Unknown scan mode.")
@@ -99,7 +100,19 @@ class AuditService:
             mode=mode, credentials=credentials,
         )
 
-        results = await asyncio.gather(*(scanner.run(context) for scanner in scanners), return_exceptions=True)
+        async def timed(scanner):
+            # The scanners run together, so every one of them is "running" from
+            # the start; what the caller learns from this is the moment each
+            # one finishes, which is the only honest progress a parallel scan has.
+            if on_stage:
+                on_stage(scanner.name, "running")
+            try:
+                return await scanner.run(context)
+            finally:
+                if on_stage:
+                    on_stage(scanner.name, "done")
+
+        results = await asyncio.gather(*(timed(scanner) for scanner in scanners), return_exceptions=True)
         findings: list[Finding] = []
         errors: dict[str, str] = {}
         for scanner, outcome in zip(scanners, results):

@@ -1,10 +1,14 @@
 """JSON API: create a challenge, verify it, run an audit, read a report."""
 from __future__ import annotations
 
+import asyncio
+import json
+
 from fastapi import APIRouter, Depends
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from app.core.errors import InvalidTarget, NotFound
+from app.core.errors import InvalidTarget, NotFound, PostureError
 from app.models.theme import from_payload as build_theme
 from app.services.credentials import Credentials
 from app.models.report import Target
@@ -52,6 +56,52 @@ async def verify_target(body: TargetBody, services: Services = Depends(get_servi
     }
 
 
+@router.get("/audits/stream")
+async def stream_audit(url: str, services: Services = Depends(get_services)):
+    """Run the audit and report each scanner as it finishes.
+
+    Server-sent events, so the page can name the checks while they run instead
+    of showing an opaque spinner. The findings themselves arrive once, at the
+    end, in the same shape the non-streaming endpoint returns.
+    """
+    target = Target.parse(url)
+    queue: asyncio.Queue = asyncio.Queue()
+
+    def on_stage(name: str, status: str) -> None:
+        queue.put_nowait((name, status))
+
+    async def events():
+        task = asyncio.create_task(services.audit.run(target, on_stage=on_stage))
+        while not (task.done() and queue.empty()):
+            try:
+                name, status = await asyncio.wait_for(queue.get(), timeout=0.2)
+            except asyncio.TimeoutError:
+                if task.done() and queue.empty():
+                    break
+                yield ": keep-alive\n\n"
+                continue
+            yield f"event: stage\ndata: {json.dumps({'scanner': name, 'status': status})}\n\n"
+
+        try:
+            outcome = task.result()
+        except PostureError as exc:
+            payload = {"error": str(exc), "kind": exc.__class__.__name__}
+            yield f"event: error\ndata: {json.dumps(payload)}\n\n"
+            return
+        except Exception as exc:  # noqa: BLE001 - report, never hang the page
+            payload = {"error": f"{exc.__class__.__name__}: {exc}", "kind": "Unexpected"}
+            yield f"event: error\ndata: {json.dumps(payload)}\n\n"
+            return
+
+        yield f"event: result\ndata: {json.dumps(_audit_payload(outcome))}\n\n"
+
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        headers={"cache-control": "no-store", "x-accel-buffering": "no"},
+    )
+
+
 @router.post("/audits")
 async def create_audit(body: AuditBody, services: Services = Depends(get_services)):
     target = Target.parse(body.url)
@@ -75,6 +125,10 @@ async def create_audit(body: AuditBody, services: Services = Depends(get_service
         declared_stack=tuple(part.strip() for part in body.stack.split(",") if part.strip()),
         theme=theme.to_dict() if theme else None,
     )
+    return _audit_payload(outcome)
+
+
+def _audit_payload(outcome) -> dict:
     report = outcome.report
     return {
         "report_id": report.id,

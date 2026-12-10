@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 
 const Scene = lazy(() => import('./Scene'))
 
@@ -18,6 +18,17 @@ type Audit = {
 type Proof = { dns?: { name?: string; value?: string }; host?: string }
 
 const CHECKS = ['Security headers', 'TLS and certificate', 'Cookie flags', 'Exposed paths', 'Version disclosure', 'Mixed content']
+
+// Each row of "What it checks" is backed by the scanners that produce it, so the
+// tick on the page is the scanner actually finishing, not a timer pretending to.
+const CHECK_ROWS: { label: string; scanners: string[] }[] = [
+  { label: 'TLS and certificate', scanners: ['tls', 'transport'] },
+  { label: 'Security headers', scanners: ['headers'] },
+  { label: 'Cookie flags', scanners: ['cookies'] },
+  { label: 'Exposed paths', scanners: ['paths'] },
+  { label: 'Mixed content', scanners: ['mixed_content'] },
+  { label: 'Version disclosure', scanners: ['disclosure'] },
+]
 const ORDER = ['critical', 'high', 'medium', 'low', 'info']
 
 function useCountUp(target: number, run: boolean) {
@@ -38,8 +49,16 @@ function useCountUp(target: number, run: boolean) {
 }
 
 export default function App() {
+  const reduce = useReducedMotion() ?? false
+  // One easing for the whole page, so the entrance reads as one gesture.
+  const ease = [0.16, 1, 0.3, 1] as const
+  const container = { hidden: {}, show: { transition: { staggerChildren: reduce ? 0 : 0.085, delayChildren: reduce ? 0 : 0.06 } } }
+  const item = reduce
+    ? { hidden: { opacity: 1 }, show: { opacity: 1 } }
+    : { hidden: { opacity: 0, y: 16 }, show: { opacity: 1, y: 0, transition: { duration: 0.62, ease } } }
   const [url, setUrl] = useState('')
   const [phase, setPhase] = useState<Phase>('idle')
+  const [done, setDone] = useState<string[]>([])
   const [audit, setAudit] = useState<Audit | null>(null)
   const [proof, setProof] = useState<Proof | null>(null)
   const [message, setMessage] = useState('')
@@ -66,11 +85,62 @@ export default function App() {
     return { ok: response.ok, status: response.status, data }
   }
 
+  async function stream(target: string): Promise<Audit | null> {
+    // Server-sent events: one event per scanner as it finishes. Returns null
+    // when streaming is not available (or the run failed), so the caller can
+    // fall back to the plain request and its ordinary error handling.
+    try {
+      const response = await fetch(`/api/audits/stream?url=${encodeURIComponent(target)}`)
+      if (!response.ok || !response.body) return null
+      const reader = response.body.getReader()
+      const decoder = new TextDecoder()
+      let buffer = ''
+      let result: Audit | null = null
+      for (;;) {
+        const { value, done: finished } = await reader.read()
+        if (finished) break
+        buffer += decoder.decode(value, { stream: true })
+        let cut = buffer.indexOf('\n\n')
+        while (cut >= 0) {
+          const chunk = buffer.slice(0, cut)
+          buffer = buffer.slice(cut + 2)
+          cut = buffer.indexOf('\n\n')
+          const event = /^event: (.+)$/m.exec(chunk)?.[1]
+          const line = /^data: (.+)$/m.exec(chunk)?.[1]
+          if (!event || !line) continue
+          let payload: any
+          try {
+            payload = JSON.parse(line)
+          } catch {
+            continue
+          }
+          if (event === 'stage' && payload.status === 'done') {
+            setDone((prev) => (prev.includes(payload.scanner) ? prev : [...prev, payload.scanner]))
+          } else if (event === 'result') {
+            result = payload as Audit
+          } else if (event === 'error') {
+            return null
+          }
+        }
+      }
+      return result
+    } catch {
+      return null
+    }
+  }
+
   async function scan(target: string) {
     setMessage('')
     setProof(null)
     setAudit(null)
+    setDone([])
     setPhase('scanning')
+    const streamed = await stream(target)
+    if (streamed) {
+      setAudit(streamed)
+      setPhase('done')
+      return
+    }
     const { ok, status, data } = await post('/api/audits', { url: target, mode: 'external' })
     if (ok) {
       setAudit(data as Audit)
@@ -109,21 +179,21 @@ export default function App() {
 
       <main>
         <section className="hero">
-          <div className="hero-copy">
-            <motion.p className="eyebrow" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+          <motion.div className="hero-copy" variants={container} initial="hidden" animate="show">
+            <motion.p className="eyebrow" variants={item}>
               Passive security review
             </motion.p>
-            <motion.h1 initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}>
+            <motion.h1 variants={item}>
               See your site the way an attacker does.
             </motion.h1>
 
-            <motion.ul className="three" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15 }}>
+            <motion.ul className="three" variants={item}>
               <li><b>We check</b> the things a stranger can see: headers, TLS, cookies, exposed paths, version leaks.</li>
               <li><b>You prove</b> the site is yours, with one DNS record or one small file. No proof, no scan.</li>
               <li><b>You get</b> a ranked report that says what each finding means and exactly how to fix it.</li>
             </motion.ul>
 
-            <motion.form className="scan" onSubmit={onSubmit} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
+            <motion.form className="scan" onSubmit={onSubmit} variants={item}>
               <label className="sr-only" htmlFor="target">Your site</label>
               <input
                 id="target"
@@ -139,7 +209,7 @@ export default function App() {
               </button>
             </motion.form>
 
-            <p className="hint">Read-only checks. Nothing is exploited, nothing is changed, nothing is stored about you.</p>
+            <motion.p className="hint" variants={item}>Read-only checks. Nothing is exploited, nothing is changed, nothing is stored about you.</motion.p>
             {message && <p className="notice">{message}</p>}
 
             <AnimatePresence>
@@ -155,26 +225,54 @@ export default function App() {
                 </motion.div>
               )}
             </AnimatePresence>
-          </div>
+          </motion.div>
 
-          <div className="hero-visual">
+          <motion.div
+            className="hero-visual"
+            initial={reduce ? false : { opacity: 0, scale: 0.92 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: reduce ? 0 : 1.1, delay: reduce ? 0 : 0.12, ease }}
+          >
             <Suspense fallback={<div className="scene-fallback" />}>
               <Scene phase={phase} findings={ranked} />
             </Suspense>
             {phase === 'scanning' && (
-              <motion.div className="scan-status" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+              <motion.div
+                className="scan-status"
+                initial={reduce ? false : { opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.35, ease }}
+              >
                 <p>Running the checks</p>
                 <ul>
-                  {CHECKS.map((check) => <li key={check}>{check}</li>)}
+                  {CHECK_ROWS.map((row) => {
+                    const finished = row.scanners.every((name) => done.includes(name))
+                    return (
+                      <motion.li
+                        key={row.label}
+                        className={finished ? 'is-done' : undefined}
+                        animate={finished && !reduce ? { x: [0, 3, 0] } : {}}
+                        transition={{ duration: 0.28 }}
+                      >
+                        <span className="tick" aria-hidden="true">{finished ? '\u2713' : ''}</span>
+                        {row.label}
+                      </motion.li>
+                    )
+                  })}
                 </ul>
               </motion.div>
             )}
-          </div>
+          </motion.div>
         </section>
 
         <AnimatePresence>
           {phase === 'done' && audit && (
-            <motion.section className="results" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }}>
+            <motion.section
+              className="results"
+              initial={reduce ? false : { opacity: 0, y: 22 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.55, ease }}
+            >
               <div className="scorecard">
                 <div className={`grade grade-${audit.grade.toLowerCase()}`}>{audit.grade}</div>
                 <div>
@@ -196,9 +294,11 @@ export default function App() {
                   <motion.li
                     key={item.id}
                     layout
-                    initial={{ opacity: 0, y: 12 }}
+                    initial={reduce ? false : { opacity: 0, y: 14 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.06 * index }}
+                    transition={{ delay: reduce ? 0 : 0.07 * index, duration: 0.42, ease }}
+                    whileHover={reduce ? undefined : { y: -2 }}
+                    whileTap={reduce ? undefined : { y: 0 }}
                     className={`finding sev-${item.severity} ${open === item.id ? 'is-open' : ''}`}
                   >
                     <button type="button" onClick={() => setOpen(open === item.id ? null : item.id)}>
