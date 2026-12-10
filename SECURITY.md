@@ -57,18 +57,31 @@ and a longer cooldown for anonymous callers than for signed-in ones.
 
 **Status: open, to be built with the account work.**
 
-### F3 - DNS rebinding between check and connect (Medium)
+### F3 - DNS rebinding between check and connect (Fixed)
 
-`SafeFetcher` resolves a host and validates the address, then hands the hostname
-to httpx, which resolves it again for the real connection. A DNS server that
-changes its answer between the two lookups (rebinding) gets past the check and
-reaches private space or a cloud metadata endpoint.
+`SafeFetcher` resolved a host and validated the address, then handed the
+hostname to the HTTP client, which resolved it again for the real connection. A
+DNS server that changed its answer between the two lookups (rebinding) got past
+the check and reached private space or a cloud metadata endpoint. The TLS
+scanner had the same shape: three `socket.create_connection((host, port))` calls
+resolved the name again.
 
-Fix: connect to the exact address that was validated, keeping the hostname for
-the Host header and for TLS SNI, and re-check the peer address after connecting.
+Fixed:
 
-**Status: open. This is the fix I would do first after F1, because it is the one
-an attacker can aim at the scanner itself.**
+- `app/core/http.py` connects to the address it validated, sends the hostname in
+  the `Host` header, and keeps verifying the certificate against the hostname
+  through `sni_hostname`. Redirect hops are pinned the same way, each with its
+  own check.
+- `app/scanners/tls.py` opens every socket through `_connect`, which resolves
+  once, refuses a host that is not public, and connects to that address with
+  `server_hostname` set to the hostname.
+
+Proven: a full scan of example.com after the change returns the same 10 findings
+and the same score as before it (64, grade D, TLS findings intact), so real
+certificate validation still works through the pinned address. Tests in
+`tests/test_pinning.py` cover the URL rewrite, the port and IPv6 cases, that the
+TLS scanner connects to the validated address, and that a host resolving into
+private space is refused before a socket is opened.
 
 ### F4 - Accounts do not exist yet, so isolation does not either (High, by design)
 

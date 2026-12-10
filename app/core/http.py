@@ -106,8 +106,20 @@ class SafeFetcher:
             if not resolution.ok:
                 raise UnsafeTarget(f"Refusing to scan {parsed.hostname}: {resolution.reason}.")
 
+            # Connect to the address that was just checked, not to the name
+            # again. Handing the hostname to the client would let it resolve a
+            # second time, and a DNS server that changes its answer in between
+            # (rebinding) would reach private space after passing this check.
+            address = resolution.public_addresses[0]
+            connect_url = _pin(current, parsed, address)
+
             try:
-                async with self._client.stream("GET", current) as response:
+                async with self._client.stream(
+                    "GET",
+                    connect_url,
+                    headers={"host": parsed.netloc},
+                    extensions={"sni_hostname": parsed.hostname},
+                ) as response:
                     location = response.headers.get("location")
                     if response.status_code in REDIRECT_CODES and location and len(chain) < max_redirects:
                         target = urljoin(current, location)
@@ -132,7 +144,7 @@ class SafeFetcher:
                             truncated = True
                             break
                     return FetchResult(
-                        url=str(response.url),
+                        url=current,
                         status=response.status_code,
                         headers={k.lower(): v for k, v in response.headers.items()},
                         header_list=[(k.lower(), v) for k, v in response.headers.items()],
@@ -156,6 +168,13 @@ class SafeFetcher:
         if not result.ok:
             raise FetchFailed(f"Could not load {url}: {result.error}")
         return result
+
+
+def _pin(url: str, parsed, address: str) -> str:
+    """The same URL, with the hostname replaced by the address we validated."""
+    literal = f"[{address}]" if ":" in address else address
+    netloc = literal if parsed.port in (None, 80, 443) else f"{literal}:{parsed.port}"
+    return parsed._replace(netloc=netloc).geturl()
 
 
 def _describe(exc: Exception) -> str:

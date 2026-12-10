@@ -12,6 +12,8 @@ import socket
 import ssl
 import tempfile
 from dataclasses import dataclass, field
+
+from app.core import dns
 from datetime import datetime, timezone
 
 from app.models.finding import Category, Finding, Severity
@@ -92,13 +94,27 @@ def _apply_cert(facts: TlsFacts, cert: dict) -> None:
         ).strftime("%Y-%m-%d")
 
 
+def _connect(host: str, port: int, timeout: float):
+    """Open a socket to the address we validated, not to the name again.
+
+    Resolving twice is the DNS rebinding hole: the check sees a public address,
+    the second lookup can see a private one. The certificate is still verified
+    against the hostname through server_hostname.
+    """
+    resolution = dns.resolve(host)
+    if not resolution.ok:
+        raise OSError(resolution.reason)
+    address = resolution.public_addresses[0]
+    return socket.create_connection((address, port), timeout=timeout)
+
+
 def _collect(host: str, port: int = 443) -> TlsFacts:
     facts = TlsFacts()
     cert: dict = {}
 
     # 1. Verified connection: does the chain validate, and what is negotiated?
     try:
-        with socket.create_connection((host, port), timeout=6) as raw:
+        with _connect(host, port, 6) as raw:
             with ssl.create_default_context().wrap_socket(raw, server_hostname=host) as tls:
                 facts.connected = True
                 facts.protocol = tls.version() or ""
@@ -117,7 +133,7 @@ def _collect(host: str, port: int = 443) -> TlsFacts:
         context.check_hostname = False
         context.verify_mode = ssl.CERT_NONE
         try:
-            with socket.create_connection((host, port), timeout=6) as raw:
+            with _connect(host, port, 6) as raw:
                 with context.wrap_socket(raw, server_hostname=host) as tls:
                     facts.connected = True
                     facts.protocol = facts.protocol or (tls.version() or "")
@@ -137,7 +153,7 @@ def _collect(host: str, port: int = 443) -> TlsFacts:
             context.minimum_version = version
             context.maximum_version = version
             context.set_ciphers("DEFAULT@SECLEVEL=0")
-            with socket.create_connection((host, port), timeout=5) as raw:
+            with _connect(host, port, 5) as raw:
                 with context.wrap_socket(raw, server_hostname=host):
                     facts.legacy_protocols.append(label)
         except (ssl.SSLError, OSError, ValueError):
