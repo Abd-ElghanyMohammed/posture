@@ -46,6 +46,9 @@ class Finding:
     evidence: str         # exactly what was observed
     remediation: str      # concrete fix, may include a code block
     references: list[str] = field(default_factory=list)
+    # Which scan produced this: "external" (what a stranger sees) or
+    # "internal" (what an authenticated user sees).
+    mode: str = "external"
 
     def to_dict(self) -> dict:
         return {
@@ -58,4 +61,5 @@ class Finding:
             "evidence": self.evidence,
             "remediation": self.remediation,
             "references": self.references,
+            "mode": self.mode,
         }

@@ -24,6 +24,8 @@ class ScanContext:
     insecure: FetchResult | None = None      # plain http:// response, if the host answers it
     baseline: FetchResult | None = None      # response for a random path, for soft-404 comparison
     facts: dict = field(default_factory=dict)  # scanners add the raw data they collected here
+    mode: str = "external"
+    credentials: object | None = None       # only set for an internal scan
 
 
 class Scanner(Protocol):

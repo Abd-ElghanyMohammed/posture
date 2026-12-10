@@ -4,7 +4,8 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from app.core.errors import NotFound
+from app.core.errors import InvalidTarget, NotFound
+from app.services.credentials import Credentials
 from app.models.report import Target
 from app.web.deps import Services, get_services
 
@@ -15,8 +16,15 @@ class TargetBody(BaseModel):
     url: str = Field(..., description="Site to audit, e.g. https://example.com/")
 
 
+class CredentialBody(BaseModel):
+    kind: str = Field("cookie", description="'cookie' or 'bearer'")
+    value: str = Field(..., description="The session cookie or token. Used for one scan and never stored.")
+
+
 class AuditBody(TargetBody):
     force: bool = False
+    mode: str = Field("external", description="'external' (as a stranger sees it) or 'internal' (as a signed-in user)")
+    credentials: CredentialBody | None = None
 
 
 @router.post("/targets")
@@ -44,7 +52,15 @@ async def verify_target(body: TargetBody, services: Services = Depends(get_servi
 @router.post("/audits")
 async def create_audit(body: AuditBody, services: Services = Depends(get_services)):
     target = Target.parse(body.url)
-    outcome = await services.audit.run(target, force=body.force)
+    credentials = None
+    if body.credentials is not None:
+        try:
+            credentials = Credentials(kind=body.credentials.kind, value=body.credentials.value)
+        except ValueError as exc:
+            raise InvalidTarget(str(exc)) from exc
+    outcome = await services.audit.run(
+        target, force=body.force, mode=body.mode, credentials=credentials
+    )
     report = outcome.report
     return {
         "report_id": report.id,
@@ -54,6 +70,7 @@ async def create_audit(body: AuditBody, services: Services = Depends(get_service
         "score": report.score,
         "grade": report.grade,
         "counts": report.counts,
+        "mode": report.mode,
         "findings": len(report.findings),
     }
 

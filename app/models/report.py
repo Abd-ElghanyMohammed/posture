@@ -72,6 +72,8 @@ class Report:
     scanned_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     duration_ms: int = 0
     id: str = field(default_factory=lambda: secrets.token_urlsafe(9))
+    # "external" or "internal"; internal reports also contain the external findings.
+    mode: str = "external"
 
     # -- scoring ---------------------------------------------------------
     @property
@@ -128,6 +130,7 @@ class Report:
             "grade": self.grade,
             "headline": self.headline,
             "counts": self.counts,
+            "mode": self.mode,
             "facts": self.facts,
             "findings": [f.to_dict() for f in self.sorted_findings()],
         }
@@ -150,6 +153,7 @@ class Report:
                 evidence=f["evidence"],
                 remediation=f["remediation"],
                 references=f.get("references", []),
+                mode=f.get("mode", "external"),
             )
             for f in data["findings"]
         ]
@@ -160,4 +164,5 @@ class Report:
             facts=data.get("facts", {}),
             scanned_at=datetime.fromisoformat(data["scanned_at"]),
             duration_ms=data.get("duration_ms", 0),
+            mode=data.get("mode", "external"),
         )

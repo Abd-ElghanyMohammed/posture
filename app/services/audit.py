@@ -15,12 +15,12 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from app.config import Settings
-from app.core.errors import FetchFailed, RateLimited, TargetNotVerified
+from app.core.errors import ModeRequiresCredentials,  FetchFailed, RateLimited, TargetNotVerified
 from app.core.http import SafeFetcher
 from app.models.finding import Category, Finding, Severity
 from app.models.report import Report, Target
 from app.scanners.base import ScanContext
-from app.scanners.registry import SCANNERS
+from app.scanners.registry import EXTERNAL_SCANNERS, INTERNAL_SCANNERS
 from app.services.verification import VerificationService
 from app.storage.repositories import ReportRepository
 
@@ -47,7 +47,21 @@ class AuditService:
         self._verifications = verifications
         self._last_scan: dict[str, float] = {}
 
-    async def run(self, target: Target, force: bool = False) -> AuditOutcome:
+    async def run(
+        self,
+        target: Target,
+        force: bool = False,
+        mode: str = "external",
+        credentials: object | None = None,
+    ) -> AuditOutcome:
+        if mode not in ("external", "internal"):
+            raise ModeRequiresCredentials("Unknown scan mode.")
+        # An internal scan without a credential is refused here, before any
+        # request is made. The mode is not a label the caller can set to look thorough.
+        if mode == "internal" and credentials is None:
+            raise ModeRequiresCredentials(
+                "An internal scan needs a session cookie or token. Supply one for this scan only."
+            )
         if not self._verifications.is_verified(target.key):
             raise TargetNotVerified(
                 f"{target.host} is not verified yet. Prove you control it with a DNS TXT record "
@@ -76,15 +90,17 @@ class AuditService:
             f"{target.origin}/posture-not-a-real-path-{secrets.token_hex(6)}"
         )
 
+        scanners = EXTERNAL_SCANNERS + (INTERNAL_SCANNERS if mode == "internal" else ())
         context = ScanContext(
             target=target, page=page, fetcher=self._fetcher,
             settings=self._settings, insecure=insecure, baseline=baseline,
+            mode=mode, credentials=credentials,
         )
 
-        results = await asyncio.gather(*(scanner.run(context) for scanner in SCANNERS), return_exceptions=True)
+        results = await asyncio.gather(*(scanner.run(context) for scanner in scanners), return_exceptions=True)
         findings: list[Finding] = []
         errors: dict[str, str] = {}
-        for scanner, outcome in zip(SCANNERS, results):
+        for scanner, outcome in zip(scanners, results):
             if isinstance(outcome, BaseException):
                 errors[scanner.name] = f"{outcome.__class__.__name__}: {outcome}"
                 continue
@@ -93,7 +109,9 @@ class AuditService:
         self._last_scan[target.key] = time.time()
         facts = dict(context.facts)
         facts.update({
-            "scanners": [scanner.name for scanner in SCANNERS],
+            "scanners": [scanner.name for scanner in scanners],
+            "mode": mode,
+            "credentials_used": credentials is not None,
             "scanner_errors": errors,
             "page": {
                 "status": page.status,
@@ -113,6 +131,7 @@ class AuditService:
             target=target,
             findings=findings,
             facts=facts,
+            mode=mode,
             duration_ms=int((time.perf_counter() - started) * 1000),
         )
         self._reports.save(report)

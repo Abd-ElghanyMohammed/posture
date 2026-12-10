@@ -24,6 +24,12 @@ class TargetNotVerified(PostureError):
     status_code = 403
 
 
+class ModeRequiresCredentials(PostureError):
+    """An internal scan needs a credential. Refused before any request is made."""
+
+    status_code = 400
+
+
 class RateLimited(PostureError):
     status_code = 429
 
