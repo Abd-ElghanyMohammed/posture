@@ -18,30 +18,32 @@ Last reviewed: 10 December 2026, against `d09f001`.
 
 ## Findings
 
-### F1 - Report links are unsigned, unauthenticated and never expire (High)
+### F1 - Report links were unsigned, unauthenticated and never expired (Fixed)
 
-`app/models/report.py:155` builds a report link by zlib-compressing the report
-JSON and base64ing it. There is no signature, no expiry and no ownership.
+`app/models/report.py` used to build a report link by zlib-compressing the report
+JSON and base64ing it: no signature, no expiry, no owner. Anyone could build a
+token containing any report they liked - any company name, a grade A, invented
+findings - and Posture would render it on its own domain as an official report.
+The same function decompressed whatever it was given with no size cap, so a
+small crafted link could expand into hundreds of megabytes.
 
-Three consequences, in order of how much they matter:
+Fixed in `app/core/tokens.py`:
 
-1. **Forgery under our name.** Anyone can build a token containing any report
-   they like - any company name, a grade A, invented findings - and Posture will
-   render it on its own domain as an official Posture report. That is
-   impersonation of the tool, and it is the worst of the three.
-2. **Decompression bomb.** `from_token` calls `zlib.decompress` on whatever the
-   visitor supplies, with no size cap. A small crafted token can expand into
-   hundreds of megabytes and take an instance down.
-3. **No expiry, no revocation.** A link lives as long as the bytes.
+- every link is HMAC-SHA256 signed over the exact compressed bytes
+- the signature is checked **before** anything is decompressed
+- decompression is capped at 2 MB of output; past that the link is refused
+- every link carries an expiry (`POSTURE_REPORT_LINK_DAYS`, default 30)
+- the unsigned path is gone: there is no compatibility shim that still reads a
+  legacy token, so an old-style link is simply not a Posture link
 
-Fix: sign the payload with HMAC-SHA256 from a server secret, verify before
-decompressing, cap the decompressed size, and add an expiry. For accounts,
-reports get a server-side id owned by a user plus an explicit share flag, so a
-link can be revoked and an unshared report cannot be read at all.
+Proven end to end against a running server: a signed link returns 200; the same
+link with one byte changed returns 404; a hand-built unsigned report claiming
+another company returns 404. Tests in `tests/test_report_token.py` cover the
+round trip, forgery, tampering, a wrong key, expiry, a decompression bomb, and an
+unset key.
 
-**Status: open. Needs one decision - the format change kills report links
-already issued (the live site's sample links and the OLFA reports).** They can be
-re-issued, but that is the user's call, not mine.
+Deployment note: `POSTURE_SECRET` must be set on the host. Without it each
+instance signs with a throwaway key and links do not travel between instances.
 
 ### F2 - No per-caller rate limit (Medium)
 

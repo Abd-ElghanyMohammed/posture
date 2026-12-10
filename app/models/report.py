@@ -5,6 +5,8 @@ import ipaddress
 import json
 import base64
 import secrets
+
+from app.core import tokens
 import zlib
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -147,22 +149,18 @@ class Report:
             "findings": [f.to_dict() for f in self.sorted_findings()],
         }
 
-    # -- stateless link --------------------------------------------------
-    # A serverless host keeps its database on an instance that can be gone
-    # before the visitor opens the link. The token carries the report itself,
-    # so a report link works from any instance and needs no storage.
-    @property
-    def token(self) -> str:
-        raw = zlib.compress(self.to_json().encode("utf-8"), 9)
-        return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+    # -- signed link -----------------------------------------------------
+    # The token carries the report so a link works on a host with no shared
+    # disk, but it is signed and it expires. A link that was not issued here,
+    # or that has been changed, is refused before anything is decompressed.
+    def share_token(self, secret: str, ttl_seconds: int) -> str:
+        return tokens.sign(self.to_dict(), secret, ttl_seconds)
 
     @classmethod
-    def from_token(cls, token: str) -> "Report | None":
+    def from_token(cls, token: str, secret: str) -> "Report | None":
         try:
-            padded = token + "=" * (-len(token) % 4)
-            raw = zlib.decompress(base64.urlsafe_b64decode(padded.encode("ascii")))
-            return cls.from_json(raw.decode("utf-8"))
-        except Exception:  # noqa: BLE001 - a bad link is a missing report
+            return cls.from_json(json.dumps(tokens.open_token(token, secret)))
+        except tokens.BadToken:
             return None
 
     def to_json(self) -> str:

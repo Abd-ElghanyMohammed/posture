@@ -7,6 +7,7 @@ short report cache, one scan per domain every few minutes.
 from __future__ import annotations
 
 import os
+import secrets as _secrets
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -32,6 +33,12 @@ class Settings:
     base_url: str = os.environ.get("POSTURE_BASE_URL", "http://127.0.0.1:8000")
 
     database_path: Path = Path(os.environ.get("POSTURE_DB_PATH", "data/posture.db"))
+
+    # Signs report links. Must be set in any real deployment: a link signed with
+    # one instance's throwaway key will not open on another. Local runs get a
+    # per-process key so nothing is ever signed with a published constant.
+    secret_key: str = os.environ.get("POSTURE_SECRET", "")
+    report_link_days: int = _int("POSTURE_REPORT_LINK_DAYS", 30)
 
     # Reports younger than this are served from cache instead of re-scanning.
     report_cache_minutes: int = _int("POSTURE_REPORT_CACHE_MINUTES", 30)
@@ -70,9 +77,21 @@ class Settings:
         "PostureAudit/1.0 (+authorized security audit; contact via report page)",
     )
 
+    @property
+    def signing_key(self) -> str:
+        return self.secret_key or _FALLBACK_KEY
+
+    @property
+    def report_link_seconds(self) -> int:
+        return max(1, self.report_link_days) * 86_400
+
     def __post_init__(self) -> None:  # pragma: no cover - trivial
         if isinstance(self.database_path, str):
             object.__setattr__(self, "database_path", Path(self.database_path))
 
+
+# One random key per process. Fine for local runs and tests, and deliberately
+# useless on a shared host, where POSTURE_SECRET has to be set.
+_FALLBACK_KEY = _secrets.token_urlsafe(32)
 
 settings = Settings()

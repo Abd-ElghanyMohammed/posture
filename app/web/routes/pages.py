@@ -56,7 +56,9 @@ async def demo(theme: str = "", services: Services = Depends(get_services)):
         outcome = await services.audit.run(target)
         if theme:
             outcome.report.theme = {"id": theme}
-        return RedirectResponse(f"/report?t={outcome.report.token}", status_code=303)
+        settings = services.settings
+        token = outcome.report.share_token(settings.signing_key, settings.report_link_seconds)
+        return RedirectResponse(f"/report?t={token}", status_code=303)
     raise NotFound("No demo target is configured on this deployment.")
 
 

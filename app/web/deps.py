@@ -29,7 +29,7 @@ def build_services(settings: Settings) -> Services:
     database.initialise()
     fetcher = SafeFetcher(settings)
     domains = DomainRepository(database)
-    reports = ReportRepository(database)
+    reports = ReportRepository(database, settings.signing_key)
     verifications = VerificationService(settings, domains, fetcher)
     verifications.seed_owner_domains()
     audit = AuditService(settings, fetcher, reports, verifications)

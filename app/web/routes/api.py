@@ -93,7 +93,7 @@ async def stream_audit(url: str, services: Services = Depends(get_services)):
             yield f"event: error\ndata: {json.dumps(payload)}\n\n"
             return
 
-        yield f"event: result\ndata: {json.dumps(_audit_payload(outcome))}\n\n"
+        yield f"event: result\ndata: {json.dumps(_audit_payload(outcome, services.settings))}\n\n"
 
     return StreamingResponse(
         events(),
@@ -125,15 +125,16 @@ async def create_audit(body: AuditBody, services: Services = Depends(get_service
         declared_stack=tuple(part.strip() for part in body.stack.split(",") if part.strip()),
         theme=theme.to_dict() if theme else None,
     )
-    return _audit_payload(outcome)
+    return _audit_payload(outcome, services.settings)
 
 
-def _audit_payload(outcome) -> dict:
+def _audit_payload(outcome, settings) -> dict:
     report = outcome.report
+    token = report.share_token(settings.signing_key, settings.report_link_seconds)
     return {
         "report_id": report.id,
-        "report_url": f"/report?t={report.token}",
-        "pdf_url": f"/report.pdf?t={report.token}",
+        "report_url": f"/report?t={token}",
+        "pdf_url": f"/report.pdf?t={token}",
         "cached": outcome.cached,
         "score": report.score,
         "grade": report.grade,

@@ -65,8 +65,9 @@ class DomainRepository:
 
 
 class ReportRepository:
-    def __init__(self, database: Database) -> None:
+    def __init__(self, database: Database, secret: str = "") -> None:
         self._db = database
+        self._secret = secret
 
     def save(self, report: Report) -> None:
         with self._db.connect() as connection:
@@ -90,7 +91,7 @@ class ReportRepository:
         if row:
             return Report.from_json(row["payload"])
         # Serverless instances do not share a disk; a link outlives the row.
-        return Report.from_token(report_id)
+        return Report.from_token(report_id, self._secret) if self._secret else None
 
     def latest_for(self, target_url: str, max_age: timedelta) -> Report | None:
         cutoff = (datetime.now(timezone.utc) - max_age).isoformat()
