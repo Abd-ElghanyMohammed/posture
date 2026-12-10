@@ -40,15 +40,30 @@ async def demo(services: Services = Depends(get_services)):
     for entry in services.settings.demo_targets:
         target = Target.parse(entry)
         outcome = await services.audit.run(target)
-        return RedirectResponse(f"/report/{outcome.report.id}", status_code=303)
+        return RedirectResponse(f"/report?t={outcome.report.token}", status_code=303)
     raise NotFound("No demo target is configured on this deployment.")
 
 
-@router.get("/report/{report_id}.pdf")
-async def report_pdf(report_id: str, services: Services = Depends(get_services)):
+def _resolve(report_id: str, services: Services):
     report = services.reports.get(report_id)
     if report is None:
         raise NotFound("That report does not exist, or it has expired.")
+    return report
+
+
+@router.get("/report.pdf")
+async def report_pdf_query(t: str = "", services: Services = Depends(get_services)):
+    report = _resolve(t, services)
+    return _pdf_response(report, services)
+
+
+@router.get("/report", response_class=HTMLResponse)
+async def report_page_query(t: str, request: Request, services: Services = Depends(get_services)):
+    report = _resolve(t, services)
+    return _render(request, services, report)
+
+
+def _pdf_response(report, services: Services) -> Response:
     payload = build_pdf(report, services.settings)
     filename = f"security-audit-{report.target.host}-{report.scanned_at:%Y%m%d}.pdf"
     return Response(
@@ -58,11 +73,7 @@ async def report_pdf(report_id: str, services: Services = Depends(get_services))
     )
 
 
-@router.get("/report/{report_id}", response_class=HTMLResponse)
-async def report_page(report_id: str, request: Request, services: Services = Depends(get_services)):
-    report = services.reports.get(report_id)
-    if report is None:
-        raise NotFound("That report does not exist, or it has expired.")
+def _render(request: Request, services: Services, report):
     return _templates(request).TemplateResponse(
         request,
         "report.html",
@@ -76,6 +87,16 @@ async def report_page(report_id: str, request: Request, services: Services = Dep
             "total": len(report.findings),
         },
     )
+
+
+@router.get("/report/{report_id}.pdf")
+async def report_pdf(report_id: str, services: Services = Depends(get_services)):
+    return _pdf_response(_resolve(report_id, services), services)
+
+
+@router.get("/report/{report_id}", response_class=HTMLResponse)
+async def report_page(report_id: str, request: Request, services: Services = Depends(get_services)):
+    return _render(request, services, _resolve(report_id, services))
 
 
 @router.get("/healthz")

@@ -54,6 +54,7 @@ class AuditService:
         mode: str = "external",
         credentials: object | None = None,
         declared_stack: tuple[str, ...] = (),
+        theme: dict | None = None,
     ) -> AuditOutcome:
         if mode not in ("external", "internal"):
             raise ModeRequiresCredentials("Unknown scan mode.")

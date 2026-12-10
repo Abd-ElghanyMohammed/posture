@@ -6,6 +6,5 @@
       "memory": 1024,
       "includeFiles": "{app/web/templates/**,app/web/static/**}"
     }
-  },
-  "rewrites": [{ "source": "/(.*)", "destination": "/api/index" }]
+  }
 }

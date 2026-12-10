@@ -87,7 +87,10 @@ class ReportRepository:
     def get(self, report_id: str) -> Report | None:
         with self._db.connect() as connection:
             row = connection.execute("SELECT payload FROM reports WHERE id = ?", (report_id,)).fetchone()
-        return Report.from_json(row["payload"]) if row else None
+        if row:
+            return Report.from_json(row["payload"])
+        # Serverless instances do not share a disk; a link outlives the row.
+        return Report.from_token(report_id)
 
     def latest_for(self, target_url: str, max_age: timedelta) -> Report | None:
         cutoff = (datetime.now(timezone.utc) - max_age).isoformat()

@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from app.core.errors import InvalidTarget, NotFound
+from app.models.theme import from_payload as build_theme
 from app.services.credentials import Credentials
 from app.models.report import Target
 from app.web.deps import Services, get_services
@@ -26,6 +27,7 @@ class AuditBody(TargetBody):
     mode: str = Field("external", description="'external' (as a stranger sees it) or 'internal' (as a signed-in user)")
     credentials: CredentialBody | None = None
     stack: str = Field("", description="What the site runs, comma separated. Used to read findings against the stack.")
+    theme: dict | None = Field(None, description="Report skin: a preset id or a custom definition. Never changes findings.")
 
 
 @router.post("/targets")
@@ -59,23 +61,31 @@ async def create_audit(body: AuditBody, services: Services = Depends(get_service
             credentials = Credentials(kind=body.credentials.kind, value=body.credentials.value)
         except ValueError as exc:
             raise InvalidTarget(str(exc)) from exc
+    theme = None
+    if body.theme:
+        theme = build_theme(body.theme)
+        problems = theme.problems()
+        if problems:
+            raise InvalidTarget("That theme cannot be read: " + " ".join(problems))
     outcome = await services.audit.run(
         target,
         force=body.force,
         mode=body.mode,
         credentials=credentials,
         declared_stack=tuple(part.strip() for part in body.stack.split(",") if part.strip()),
+        theme=theme.to_dict() if theme else None,
     )
     report = outcome.report
     return {
         "report_id": report.id,
-        "report_url": f"/report/{report.id}",
-        "pdf_url": f"/report/{report.id}.pdf",
+        "report_url": f"/report?t={report.token}",
+        "pdf_url": f"/report.pdf?t={report.token}",
         "cached": outcome.cached,
         "score": report.score,
         "grade": report.grade,
         "counts": report.counts,
         "mode": report.mode,
+        "theme": report.theme.get("id") if report.theme else None,
         "findings": len(report.findings),
     }
 

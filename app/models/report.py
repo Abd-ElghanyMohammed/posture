@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import base64
 import secrets
+import zlib
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from urllib.parse import urlparse
@@ -74,6 +76,8 @@ class Report:
     id: str = field(default_factory=lambda: secrets.token_urlsafe(9))
     # "external" or "internal"; internal reports also contain the external findings.
     mode: str = "external"
+    # Rendering skin. Never touches findings, evidence or score.
+    theme: dict = field(default_factory=dict)
 
     # -- scoring ---------------------------------------------------------
     @property
@@ -110,6 +114,13 @@ class Report:
             return "Solid baseline with a few hardening gaps"
         return "No issues found in the checks that were run"
 
+    @property
+    def theme_obj(self):
+        """The resolved theme for rendering. Never affects findings."""
+        from app.models.theme import from_payload
+
+        return from_payload(self.theme or None)
+
     def sorted_findings(self) -> list[Finding]:
         return sorted(self.findings, key=lambda f: (f.severity.rank, f.category.value, f.title))
 
@@ -131,9 +142,28 @@ class Report:
             "headline": self.headline,
             "counts": self.counts,
             "mode": self.mode,
+            "theme": self.theme,
             "facts": self.facts,
             "findings": [f.to_dict() for f in self.sorted_findings()],
         }
+
+    # -- stateless link --------------------------------------------------
+    # A serverless host keeps its database on an instance that can be gone
+    # before the visitor opens the link. The token carries the report itself,
+    # so a report link works from any instance and needs no storage.
+    @property
+    def token(self) -> str:
+        raw = zlib.compress(self.to_json().encode("utf-8"), 9)
+        return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+    @classmethod
+    def from_token(cls, token: str) -> "Report | None":
+        try:
+            padded = token + "=" * (-len(token) % 4)
+            raw = zlib.decompress(base64.urlsafe_b64decode(padded.encode("ascii")))
+            return cls.from_json(raw.decode("utf-8"))
+        except Exception:  # noqa: BLE001 - a bad link is a missing report
+            return None
 
     def to_json(self) -> str:
         return json.dumps(self.to_dict())
@@ -165,4 +195,5 @@ class Report:
             scanned_at=datetime.fromisoformat(data["scanned_at"]),
             duration_ms=data.get("duration_ms", 0),
             mode=data.get("mode", "external"),
+            theme=data.get("theme", {}),
         )
