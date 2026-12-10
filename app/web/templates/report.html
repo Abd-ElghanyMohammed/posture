@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}Security report - {{ report.target.host }}{% endblock %}
+{% block description %}Security audit of {{ report.target.host }}: grade {{ report.grade }}, {{ total }} findings.{% endblock %}
+
+{% block content %}
+<main class="report-shell">
+  <div class="shell">
+
+    <div class="report-top">
+      <div>
+        <p class="eyebrow">Security audit report</p>
+        <h1 class="report-title">{{ report.target.url }}</h1>
+        <p class="report-meta">
+          Scanned {{ report.scanned_at|datetime }} · Report <span class="mono">{{ report.id }}</span>
+          · Prepared by <a href="{{ settings.author_url }}">{{ settings.author_name }}</a>
+        </p>
+      </div>
+      <div class="report-actions">
+        <a class="button" href="/report/{{ report.id }}.pdf">Download PDF</a>
+        <button class="button button-quiet" type="button" data-print>Print</button>
+      </div>
+    </div>
+
+    <section class="scorecard">
+      <div class="grade-badge grade-{{ report.grade|lower }}">
+        <span class="grade-letter">{{ report.grade }}</span>
+        <span class="grade-label">Grade</span>
+      </div>
+      <div class="score-main">
+        <p class="score-value">{{ report.score }}<span class="score-max">/100</span></p>
+        <svg class="score-bar" viewBox="0 0 260 8" role="img" aria-label="Score {{ report.score }} out of 100">
+          <rect x="0" y="0" width="260" height="8" rx="4" class="score-track"/>
+          <rect x="0" y="0" width="{{ (report.score * 2.6)|round(1) }}" height="8" rx="4" class="score-fill"/>
+        </svg>
+        <p class="score-headline">{{ report.headline }}.</p>
+      </div>
+      <div class="severity-grid">
+        {% for name in severities %}
+        <div class="sev sev-{{ name }}">
+          <span class="sev-count">{{ counts[name] }}</span>
+          <span class="sev-name">{{ name }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="overview">
+      <h2>Findings by area</h2>
+      <table class="overview-table">
+        <thead>
+          <tr><th>Area</th><th class="num">Critical</th><th class="num">High</th><th class="num">Medium</th><th class="num">Low</th><th class="num">Info</th></tr>
+        </thead>
+        <tbody>
+          {% for area, items in grouped.items() %}
+          <tr>
+            <td>{{ area }}</td>
+            {% for name in severities %}
+            <td class="num">{% set n = items|selectattr('severity.value', 'equalto', name)|list|length %}{{ n if n else '·' }}</td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+
+    {% for area, items in grouped.items() %}
+    <section class="area">
+      <h2 class="area-title">{{ area }}<span class="area-count">{{ items|length }}</span></h2>
+      {% for finding in items %}
+      <article class="finding finding-{{ finding.severity.value }}">
+        <header class="finding-head">
+          <span class="pill pill-{{ finding.severity.value }}">{{ finding.severity.label }}</span>
+          <h3 class="finding-title">{{ finding.title }}</h3>
+          <span class="finding-id mono">{{ finding.id }}</span>
+        </header>
+        <p class="finding-summary">{{ finding.summary }}</p>
+
+        <div class="finding-block">
+          <h4>What it means</h4>
+          <p>{{ finding.impact }}</p>
+        </div>
+
+        <div class="finding-block">
+          <h4>Evidence</h4>
+          <pre class="evidence">{{ finding.evidence }}</pre>
+        </div>
+
+        <div class="finding-block finding-fix">
+          <h4>How to fix</h4>
+          {{ finding.remediation|remediation }}
+        </div>
+
+        {% if finding.references %}
+        <div class="finding-refs">
+          {% for reference in finding.references %}
+          <a href="{{ reference }}" rel="noopener noreferrer nofollow" target="_blank">{{ reference }}</a>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </section>
+    {% endfor %}
+
+    <section class="facts">
+      <h2>Facts collected</h2>
+      <dl class="fact-list">
+        <div><dt>Target</dt><dd class="mono">{{ report.target.url }}</dd></div>
+        {% if facts.tls %}
+        <div><dt>TLS protocol</dt><dd class="mono">{{ facts.tls.protocol or 'not negotiated' }}</dd></div>
+        <div><dt>Certificate issuer</dt><dd class="mono">{{ facts.tls.issuer or 'n/a' }}</dd></div>
+        <div><dt>Certificate valid to</dt><dd class="mono">{{ facts.tls.valid_to or 'n/a' }}{% if facts.tls.days_left is not none %} ({{ facts.tls.days_left }} days){% endif %}</dd></div>
+        {% endif %}
+        <div><dt>Server</dt><dd class="mono">{{ facts.server or 'not disclosed' }}</dd></div>
+        <div><dt>Page title</dt><dd>{{ facts.page.title or 'n/a' }}</dd></div>
+        <div><dt>Paths probed</dt><dd class="mono">{{ facts.probes.checked if facts.probes else 0 }}</dd></div>
+        <div><dt>Ownership proof</dt><dd class="mono">{{ facts.verified_by or 'n/a' }}</dd></div>
+        <div><dt>Scan duration</dt><dd class="mono">{{ report.duration_ms }} ms</dd></div>
+      </dl>
+    </section>
+
+    <section class="method">
+      <h2>Method and scope</h2>
+      <p>
+        This is a passive review. The scanner requested the pages and paths a normal visitor could
+        reach and read what came back; it did not log in, submit forms, fuzz parameters, or attempt
+        to exploit anything. Findings describe what the site exposes publicly and what to change.
+      </p>
+      <p>
+        Absence of a finding is not proof of safety: authentication, authorization, injection flaws and
+        business logic are outside this scan. Treat the report as a baseline to fix and re-run, not as
+        a penetration test.
+      </p>
+      <p class="method-author">
+        Report prepared by <a href="{{ settings.author_url }}">{{ settings.author_name }}</a> with
+        {{ settings.app_name }}, {{ settings.scanned_note|default('a passive audit tool for sites you own') }}.
+      </p>
+    </section>
+
+  </div>
+</main>
+{% endblock %}

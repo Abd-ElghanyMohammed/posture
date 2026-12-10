@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}{{ settings.app_name }} - {{ settings.tagline }}{% endblock %}
+
+{% block content %}
+<main>
+  <section class="hero">
+    <div class="shell hero-inner">
+      <p class="eyebrow">Security audit</p>
+      <h1>Know what your site looks like to an attacker.</h1>
+      <p class="lede">
+        Enter a site you own and get a severity-ranked report: security headers, TLS and certificate
+        health, cookie flags, exposed paths and files, version disclosure and mixed content. Every
+        finding says what it means in plain language and exactly how to fix it.
+      </p>
+
+      <form class="target-form" id="target-form" novalidate>
+        <label class="sr-only" for="target">Site address</label>
+        <input id="target" name="target" type="text" inputmode="url" autocomplete="url"
+               placeholder="https://your-domain.com" value="{{ prefill }}" required>
+        <button type="submit" id="start-button">Start</button>
+      </form>
+      <p class="hero-hint">
+        You will prove ownership with a DNS TXT record or a small file before anything is scanned.
+        {% if has_demo %}No site of your own? <a href="/demo">Open the sample report</a>.{% endif %}
+      </p>
+
+      <div class="flow" id="flow" hidden>
+        <div class="flow-status" id="flow-status" role="status" aria-live="polite"></div>
+        <div class="flow-body" id="flow-body"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="strip" id="how">
+    <div class="shell">
+      <h2 class="section-title">How it works</h2>
+      <ol class="steps">
+        <li>
+          <span class="step-number">1</span>
+          <h3>Prove you control the domain</h3>
+          <p>Add a TXT record or upload a verification file. The proof is stored against the domain, so
+            you only do it once every few months.</p>
+        </li>
+        <li>
+          <span class="step-number">2</span>
+          <h3>The audit runs</h3>
+          <p>A few dozen read-only requests. No logins, no brute force, no payloads. It reads what the
+            site already serves to any visitor.</p>
+        </li>
+        <li>
+          <span class="step-number">3</span>
+          <h3>Read the report</h3>
+          <p>Findings ranked by severity with evidence and a fix, plus a score out of 100. Print it or
+            download it as a PDF.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="checks" id="checks">
+    <div class="shell">
+      <h2 class="section-title">What it checks</h2>
+      <div class="check-grid">
+        <article class="check">
+          <h3>Security headers</h3>
+          <p>CSP evaluated directive by directive, HSTS, X-Frame-Options, X-Content-Type-Options,
+            Referrer-Policy, Permissions-Policy and cross-origin isolation.</p>
+        </article>
+        <article class="check">
+          <h3>TLS and certificate</h3>
+          <p>Chain validation, expiry runway, negotiated protocol, and whether obsolete TLS versions
+            are still accepted.</p>
+        </article>
+        <article class="check">
+          <h3>Cookie flags</h3>
+          <p>Secure, HttpOnly, SameSite and prefix rules on every cookie the response sets.</p>
+        </article>
+        <article class="check">
+          <h3>Exposed paths and files</h3>
+          <p>Twenty-four probes for .git, .env, backups, database dumps, directory listings, admin
+            panels and framework endpoints, each confirmed by content rather than status code.</p>
+        </article>
+        <article class="check">
+          <h3>Version disclosure</h3>
+          <p>Server banners, framework headers and generator meta tags that hand an attacker a version
+            number to search exploits for.</p>
+        </article>
+        <article class="check">
+          <h3>Mixed content</h3>
+          <p>Resources and form targets on an HTTPS page that still travel over plain HTTP.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="limits">
+    <div class="shell limits-inner">
+      <div>
+        <h2 class="section-title">Built to be safe by design</h2>
+        <p>
+          A scanner that will point at any address is an abuse tool. This one will not: a domain has to
+          be verified by the person asking, results are cached per domain, and a host can be scanned
+          once every few minutes at most. The fetcher refuses private, loopback and link-local addresses,
+          so it cannot be turned into a probe for internal networks.
+        </p>
+      </div>
+      <dl class="limits-list">
+        <div><dt>Scope</dt><dd>Passive review of publicly served responses</dd></div>
+        <div><dt>Not tested</dt><dd>Authentication, injection, business logic, server internals</dd></div>
+        <div><dt>Verification</dt><dd>DNS TXT record or /.well-known/posture-verify.txt</dd></div>
+      </dl>
+    </div>
+  </section>
+</main>
+{% endblock %}

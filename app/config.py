@@ -1,0 +1,62 @@
+"""Application settings.
+
+Every knob is read from the environment so the same code runs locally and on the
+host without edits. Defaults are safe for a public deployment: no demo domains,
+short report cache, one scan per domain every few minutes.
+"""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+
+def _int(name: str, default: int) -> int:
+    try:
+        return int(os.environ.get(name, default))
+    except (TypeError, ValueError):
+        return default
+
+
+def _csv(name: str) -> tuple[str, ...]:
+    raw = os.environ.get(name, "")
+    return tuple(part.strip() for part in raw.split(",") if part.strip())
+
+
+@dataclass(frozen=True)
+class Settings:
+    app_name: str = "Posture"
+    tagline: str = "Website security audit"
+    author_name: str = os.environ.get("POSTURE_AUTHOR_NAME", "Mohamed Abd-Elghany")
+    author_url: str = os.environ.get("POSTURE_AUTHOR_URL", "https://github.com/Abd-ElghanyMohammed")
+    base_url: str = os.environ.get("POSTURE_BASE_URL", "http://127.0.0.1:8000")
+
+    database_path: Path = Path(os.environ.get("POSTURE_DB_PATH", "data/posture.db"))
+
+    # Reports younger than this are served from cache instead of re-scanning.
+    report_cache_minutes: int = _int("POSTURE_REPORT_CACHE_MINUTES", 30)
+    # Minimum gap between two live scans of the same host, regardless of caller.
+    scan_cooldown_seconds: int = _int("POSTURE_SCAN_COOLDOWN_SECONDS", 300)
+    # How long a completed ownership check stays valid.
+    verification_days: int = _int("POSTURE_VERIFICATION_DAYS", 90)
+
+    request_timeout_seconds: float = float(os.environ.get("POSTURE_REQUEST_TIMEOUT", "8"))
+    max_page_bytes: int = _int("POSTURE_MAX_PAGE_BYTES", 3_000_000)
+    max_probe_bytes: int = _int("POSTURE_MAX_PROBE_BYTES", 65_536)
+    probe_concurrency: int = _int("POSTURE_PROBE_CONCURRENCY", 6)
+
+    # Operator-asserted domains the owner has told us they own (used for the
+    # demo report on the author's own site). Left empty on a shared deployment.
+    demo_targets: tuple[str, ...] = field(default_factory=lambda: _csv("POSTURE_DEMO_TARGETS"))
+
+    user_agent: str = os.environ.get(
+        "POSTURE_USER_AGENT",
+        "PostureAudit/1.0 (+authorized security audit; contact via report page)",
+    )
+
+    def __post_init__(self) -> None:  # pragma: no cover - trivial
+        if isinstance(self.database_path, str):
+            object.__setattr__(self, "database_path", Path(self.database_path))
+
+
+settings = Settings()

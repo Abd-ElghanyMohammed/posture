@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: posture
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: POSTURE_AUTHOR_NAME
+        value: Mohamed Abd-Elghany
+      - key: POSTURE_AUTHOR_URL
+        value: https://github.com/Abd-ElghanyMohammed
+      - key: POSTURE_DB_PATH
+        value: /opt/render/project/src/data/posture.db
+      # Set this to a domain you own to enable /demo on the deployment.
+      - key: POSTURE_DEMO_TARGETS
+        sync: false
