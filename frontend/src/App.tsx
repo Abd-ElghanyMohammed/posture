@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import AuthPanel, { type Account } from './AuthPanel'
 
 const Scene = lazy(() => import('./Scene'))
 
@@ -57,6 +58,9 @@ export default function App() {
     ? { hidden: { opacity: 1 }, show: { opacity: 1 } }
     : { hidden: { opacity: 0, y: 16 }, show: { opacity: 1, y: 0, transition: { duration: 0.62, ease } } }
   const [url, setUrl] = useState('')
+  const [user, setUser] = useState<Account | null>(null)
+  const [authOpen, setAuthOpen] = useState(false)
+  const [pending, setPending] = useState('')
   const [phase, setPhase] = useState<Phase>('idle')
   const [done, setDone] = useState<string[]>([])
   const [audit, setAudit] = useState<Audit | null>(null)
@@ -65,6 +69,19 @@ export default function App() {
   const [open, setOpen] = useState<string | null>(null)
 
   const score = useCountUp(audit?.score ?? 0, phase === 'done')
+
+  useEffect(() => {
+    let alive = true
+    fetch('/api/auth/me')
+      .then((response) => (response.ok ? response.json() : { user: null }))
+      .then((data) => {
+        if (alive) setUser((data?.user as Account) ?? null)
+      })
+      .catch(() => undefined)
+    return () => {
+      alive = false
+    }
+  }, [])
 
   const ranked = useMemo(() => {
     const items = audit?.items ?? []
@@ -129,7 +146,14 @@ export default function App() {
     }
   }
 
-  async function scan(target: string) {
+  async function scan(target: string, as: Account | null = user) {
+    // `as` exists because the state update that follows sign-up has not landed
+    // in this render yet; without it the door would reopen on the same click.
+    if (!as) {
+      setPending(target)
+      setAuthOpen(true)
+      return
+    }
     setMessage('')
     setProof(null)
     setAudit(null)
@@ -331,6 +355,20 @@ export default function App() {
           </p>
         </section>
       </main>
+
+      <AuthPanel
+        open={authOpen}
+        target={pending}
+        onClose={() => setAuthOpen(false)}
+        onSignedIn={(account) => {
+          setUser(account)
+          setAuthOpen(false)
+          if (pending) {
+            setUrl(pending)
+            void scan(pending, account)
+          }
+        }}
+      />
     </div>
   )
 }

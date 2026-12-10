@@ -80,6 +80,9 @@ class Report:
     mode: str = "external"
     # Rendering skin. Never touches findings, evidence or score.
     theme: dict = field(default_factory=dict)
+    # Who asked for it. Empty for an anonymous scan; a signed-in scan is only
+    # ever readable by that account unless it is explicitly shared by link.
+    owner_id: str = ""
 
     # -- scoring ---------------------------------------------------------
     @property

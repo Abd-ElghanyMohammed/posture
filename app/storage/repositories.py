@@ -72,8 +72,8 @@ class ReportRepository:
     def save(self, report: Report) -> None:
         with self._db.connect() as connection:
             connection.execute(
-                "INSERT OR REPLACE INTO reports (id, host, target_url, created_at, score, grade, payload) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                "INSERT OR REPLACE INTO reports (id, host, target_url, created_at, score, grade, payload, owner_id) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     report.id,
                     report.target.host,
@@ -82,6 +82,7 @@ class ReportRepository:
                     report.score,
                     report.grade,
                     report.to_json(),
+                    report.owner_id,
                 ),
             )
 
@@ -92,6 +93,26 @@ class ReportRepository:
             return Report.from_json(row["payload"])
         # Serverless instances do not share a disk; a link outlives the row.
         return Report.from_token(report_id, self._secret) if self._secret else None
+
+    def list_for_owner(self, owner_id: str, limit: int = 50) -> list[Report]:
+        """Only this account's reports. Never another account's."""
+        if not owner_id:
+            return []
+        with self._db.connect() as connection:
+            rows = connection.execute(
+                "SELECT payload FROM reports WHERE owner_id = ? ORDER BY created_at DESC LIMIT ?",
+                (owner_id, limit),
+            ).fetchall()
+        return [Report.from_json(row["payload"]) for row in rows]
+
+    def owned_by(self, report_id: str, owner_id: str) -> Report | None:
+        if not owner_id:
+            return None
+        with self._db.connect() as connection:
+            row = connection.execute(
+                "SELECT payload FROM reports WHERE id = ? AND owner_id = ?", (report_id, owner_id)
+            ).fetchone()
+        return Report.from_json(row["payload"]) if row else None
 
     def latest_for(self, target_url: str, max_age: timedelta) -> Report | None:
         cutoff = (datetime.now(timezone.utc) - max_age).isoformat()

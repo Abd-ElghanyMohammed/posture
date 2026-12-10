@@ -83,21 +83,37 @@ certificate validation still works through the pinned address. Tests in
 TLS scanner connects to the validated address, and that a host resolving into
 private space is refused before a socket is opened.
 
-### F4 - Accounts do not exist yet, so isolation does not either (High, by design)
+### F4 - Accounts, sessions and isolation (partly fixed)
 
-Today every report is a bearer link and there is no owner. Once accounts land,
-these have to be true on day one, not later:
+What is built and tested now (`app/services/passwords.py`, `app/services/accounts.py`,
+`app/web/routes/auth.py`, `tests/test_accounts.py`):
 
-- passwords stored with scrypt (stdlib) or argon2, never SHA-256 alone, per-user salt
-- session cookies `HttpOnly; Secure; SameSite=Lax`, `__Host-` prefix, rotated on login
-- CSRF token on every state-changing request
-- login and signup rate limited, with no user enumeration in the error text
-- every report read checks ownership server-side (no IDOR), and a share link is a
-  separate, revocable grant
-- password reset tokens single use, short lived, hashed at rest
+- passwords stored only as scrypt hashes (N=2^15, r=8, p=1), unique salt per
+  password, parameters carried in the stored string and rehashed on next sign-in
+  when they change
+- a session token is 32 random bytes, stored only as a SHA-256 hash, with an
+  expiry; signing in always mints a new token, so a token planted before sign-in
+  is never the authenticated one (session fixation)
+- session cookie `HttpOnly; SameSite=Lax; Secure` on https; the CSRF half is a
+  separate readable cookie, checked in constant time against the header
+- a wrong password and an unknown email take the same path and return the same
+  message, so the form cannot be used to discover who has an account
+- failed sign-ins are limited per email and per client address
+- reports carry an owner; `GET /api/reports` returns only the signed-in
+  account's own reports, and `owned_by()` refuses another account's id
+- 13 tests cover all of the above, including that one account cannot read
+  another's report list or report id
 
-**Status: planned. The tests for these paths are part of the account work, not an
-afterthought.**
+Still open, and named rather than ticked green:
+
+- the scan POST is not yet CSRF-checked for a signed-in caller (it is read-only
+  against the target site, but it spends our outbound requests under their name)
+- per-account scan quota: the only limit today is per host
+- email verification and password reset: both need a mailer, neither exists
+- no session list or "sign out everywhere" control in the UI yet
+- the failure counters are per process, so a multi-instance deployment needs a
+  shared store for them
+- Google sign-in is designed for in the schema (`provider`) but not implemented
 
 ### F5 - Logging of scan targets and credentials (Low)
 

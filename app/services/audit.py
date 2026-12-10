@@ -56,6 +56,7 @@ class AuditService:
         declared_stack: tuple[str, ...] = (),
         theme: dict | None = None,
         on_stage: object | None = None,
+        owner_id: str = "",
     ) -> AuditOutcome:
         if mode not in ("external", "internal"):
             raise ModeRequiresCredentials("Unknown scan mode.")
@@ -153,6 +154,7 @@ class AuditService:
             facts=facts,
             mode=mode,
             duration_ms=int((time.perf_counter() - started) * 1000),
+            owner_id=owner_id,
         )
         self._reports.save(report)
         return AuditOutcome(report=report, cached=False)

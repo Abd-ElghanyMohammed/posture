@@ -19,7 +19,7 @@ from app.core.errors import PostureError
 from app.web.deps import build_services
 from app.web.errors import SELF_HEADERS, posture_error_handler
 from app.web.format import register_filters
-from app.web.routes import api, pages
+from app.web.routes import api, auth, pages
 
 BASE_DIR = Path(__file__).resolve().parent
 WEB_DIR = BASE_DIR / "web"
@@ -48,6 +48,7 @@ def create_app(settings=default_settings) -> FastAPI:
     built = Path(__file__).resolve().parent / "web" / "static" / "app"
     if built.exists():
         app.mount("/app", StaticFiles(directory=str(built), html=True), name="app")
+    app.include_router(auth.router)
     app.include_router(api.router)
     app.add_exception_handler(PostureError, posture_error_handler)
 

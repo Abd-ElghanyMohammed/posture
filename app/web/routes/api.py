@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 import json
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -13,6 +13,7 @@ from app.models.theme import from_payload as build_theme
 from app.services.credentials import Credentials
 from app.models.report import Target
 from app.web.deps import Services, get_services
+from app.web.routes.auth import current_user
 
 router = APIRouter(prefix="/api")
 
@@ -103,7 +104,7 @@ async def stream_audit(url: str, services: Services = Depends(get_services)):
 
 
 @router.post("/audits")
-async def create_audit(body: AuditBody, services: Services = Depends(get_services)):
+async def create_audit(body: AuditBody, request: Request, services: Services = Depends(get_services)):
     target = Target.parse(body.url)
     credentials = None
     if body.credentials is not None:
@@ -117,9 +118,11 @@ async def create_audit(body: AuditBody, services: Services = Depends(get_service
         problems = theme.problems()
         if problems:
             raise InvalidTarget("That theme cannot be read: " + " ".join(problems))
+    user = current_user(request, services)
     outcome = await services.audit.run(
         target,
         force=body.force,
+        owner_id=user.id if user else "",
         mode=body.mode,
         credentials=credentials,
         declared_stack=tuple(part.strip() for part in body.stack.split(",") if part.strip()),
@@ -151,6 +154,29 @@ def _audit_payload(outcome, settings) -> dict:
             }
             for finding in report.findings
         ],
+    }
+
+
+@router.get("/reports")
+async def my_reports(request: Request, services: Services = Depends(get_services)):
+    """This account's own reports, newest first. Never anyone else's."""
+    user = current_user(request, services)
+    if user is None:
+        raise NotFound("Sign in to see your reports.")
+    return {
+        "reports": [
+            {
+                "report_id": report.id,
+                "host": report.target.host,
+                "url": report.target.url,
+                "score": report.score,
+                "grade": report.grade,
+                "scanned_at": report.scanned_at.isoformat(),
+                "findings": len(report.findings),
+                "report_url": f"/report?t={report.share_token(services.settings.signing_key, services.settings.report_link_seconds)}",
+            }
+            for report in services.reports.list_for_owner(user.id)
+        ]
     }
 
 
