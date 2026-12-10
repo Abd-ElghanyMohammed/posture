@@ -50,6 +50,31 @@
         <input id="stack" type="text" placeholder="Next.js, FastAPI, Nginx, GitHub Pages">
       </details>
 
+      <details class="stack-box theme-box">
+        <summary>Report look <span class="muted">Optional. The findings do not change; only the skin does.</span></summary>
+        <fieldset class="theme-picker">
+          <legend class="sr-only">Report palette</legend>
+          {% for theme in themes %}
+          <label class="theme-chip chip-{{ theme.id }}">
+            <input type="radio" name="theme" value="{{ theme.id }}"{% if loop.first %} checked{% endif %}>
+            <span class="theme-dot" aria-hidden="true"></span>
+            <span>{{ theme.label }}</span>
+          </label>
+          {% endfor %}
+        </fieldset>
+        <div class="theme-extras">
+          <label for="company">Company line <span class="muted">Shown in the report header band</span></label>
+          <input id="company" type="text" maxlength="80" placeholder="Acme Ltd">
+          <label for="footer-line">Footer line <span class="muted">Shown under the report</span></label>
+          <input id="footer-line" type="text" maxlength="120" placeholder="Prepared for Acme Ltd, December 2026">
+          <label for="logo-file">Logo <span class="muted">PNG or SVG under 300KB, kept inside the report</span></label>
+          <input id="logo-file" type="file" accept="image/png,image/svg+xml,image/jpeg">
+          <input id="logo-data" type="hidden" value="">
+          <span class="muted" id="logo-name"></span>
+        </div>
+        <p class="credential-note">Your logo is embedded in the report itself. It is never uploaded anywhere else.</p>
+      </details>
+
       <p class="hero-hint">
         Paste the address and the scan starts. You will prove ownership with a DNS TXT record or a
         small file before anything is fetched.

@@ -7,6 +7,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from app.core.errors import NotFound
 from app.export.pdf import build_pdf
 from app.models.report import Target
+from app.models.theme import PRESETS, theme_css
 from app.web.deps import Services, get_services
 from app.web.format import SEVERITIES
 
@@ -20,7 +21,7 @@ def _templates(request: Request):
 @router.get("/", response_class=HTMLResponse)
 async def index(request: Request, services: Services = Depends(get_services)):
     verified = services.domains.all_verified()
-    demo_hosts = {Target.parse(entry).host for entry in services.settings.demo_targets if entry}
+    demo_hosts = {Target.parse(entry).host for entry, _note in services.settings.demo_entries}
     return _templates(request).TemplateResponse(
         request,
         "index.html",
@@ -30,6 +31,7 @@ async def index(request: Request, services: Services = Depends(get_services)):
             "has_demo": bool(demo_hosts),
             "demo_host": next(iter(sorted(demo_hosts)), ""),
             "prefill": request.query_params.get("target", ""),
+            "themes": PRESETS,
         },
     )
 
@@ -41,7 +43,7 @@ async def demo(theme: str = "", services: Services = Depends(get_services)):
     ?theme=forest shows the same findings under another skin, which is how the
     templates can be compared without running five scans.
     """
-    for entry in services.settings.demo_targets:
+    for entry, _note in services.settings.demo_entries:
         target = Target.parse(entry)
         outcome = await services.audit.run(target)
         if theme:
@@ -55,6 +57,22 @@ def _resolve(report_id: str, services: Services):
     if report is None:
         raise NotFound("That report does not exist, or it has expired.")
     return report
+
+
+@router.get("/report.css")
+async def report_css(t: str, services: Services = Depends(get_services)):
+    """The theme as a same-origin stylesheet.
+
+    The page's CSP forbids inline styles, so a palette cannot ride in a style
+    attribute or a <style> block. Every colour below has already been validated
+    as a hex value by the theme model, so nothing else can reach this file.
+    """
+    css = theme_css(_resolve(t, services).theme_obj)
+    return Response(
+        content=css,
+        media_type="text/css",
+        headers={"cache-control": "no-store"},
+    )
 
 
 @router.get("/report.pdf")

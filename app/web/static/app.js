@@ -86,8 +86,27 @@
     return field ? (field.value || "").trim() : "";
   }
 
+  function themeValue() {
+    var picked = document.querySelector('input[name="theme"]:checked');
+    if (!picked || !picked.value) { return null; }
+    var id = picked.value;
+    var company = (document.getElementById("company") || {}).value || "";
+    var footer = (document.getElementById("footer-line") || {}).value || "";
+    var logo = (document.getElementById("logo-data") || {}).value || "";
+    var look = { id: id };
+    if (company.trim() || footer.trim() || logo) {
+      look.base = id;
+      look.company = company.trim();
+      look.footer = footer.trim();
+      if (logo) { look.logo = logo; }
+    }
+    return look;
+  }
+
   function payload(target) {
     var body = { url: target, mode: chosenMode(), stack: stackValue() };
+    var look = themeValue();
+    if (look) { body.theme = look; }
     var secret = credentialValue();
     if (body.mode === "internal" && secret) {
       body.credentials = {
@@ -214,6 +233,30 @@
     current = target;
     runAudit(target);
   });
+
+  var logoField = document.getElementById("logo-file");
+  if (logoField) {
+    logoField.addEventListener("change", function () {
+      var file = logoField.files && logoField.files[0];
+      var store = document.getElementById("logo-data");
+      var name = document.getElementById("logo-name");
+      if (!store) { return; }
+      store.value = "";
+      if (name) { name.textContent = ""; }
+      if (!file) { return; }
+      if (file.size > 300000) {
+        setStatus("That logo is over 300KB. Use a smaller file.", "error");
+        logoField.value = "";
+        return;
+      }
+      var reader = new FileReader();
+      reader.onload = function () {
+        store.value = String(reader.result || "");
+        if (name) { name.textContent = file.name; }
+      };
+      reader.readAsDataURL(file);
+    });
+  }
 
   document.querySelectorAll('input[name="mode"]').forEach(function (radio) {
     radio.addEventListener("change", function () {

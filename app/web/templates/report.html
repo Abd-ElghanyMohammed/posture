@@ -2,18 +2,13 @@
 {% block title %}Security report - {{ report.target.host }}{% endblock %}
 {% block description %}Security audit of {{ report.target.host }}: grade {{ report.grade }}, {{ total }} findings.{% endblock %}
 
+{% block head %}<link rel="stylesheet" href="/report.css?t={{ report.token }}">{% endblock %}
 {% block content %}
 {% set skin = report.theme_obj %}
-<style>
-  :root {
-    --accent: {{ skin.accent }};
-    --accent-dark: {{ skin.primary }};
-  }
-</style>
 <main class="report-shell">
-  <div class="theme-rule" style="background: {{ skin.primary }};"></div>
+  <div class="theme-rule"></div>
   {% if skin.company or skin.logo %}
-  <div class="theme-band" style="background: {{ skin.primary }}; color: {{ skin.header_ink }};">
+  <div class="theme-band">
     <div class="shell theme-band-inner">
       {% if skin.logo %}<img class="theme-logo" src="{{ skin.logo }}" alt="{{ skin.company or 'Logo' }}">{% endif %}
       {% if skin.company %}<span class="theme-company">{{ skin.company }}</span>{% endif %}

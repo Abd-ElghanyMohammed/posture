@@ -472,3 +472,23 @@ a:hover { color: var(--accent); }
 .theme-footer { max-width: 720px; margin: 28px auto 0; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
 .theme-rule { height: 6px; border-radius: 3px; margin-bottom: 18px; }
 .report-shell .eyebrow { color: var(--accent-dark); }
+
+/* Report look picker: swatches are drawn from the preset list, not from inline styles. */
+.theme-picker { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 4px; padding: 0; border: 0; }
+.theme-chip {
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px;
+  border: 1px solid var(--line-strong); border-radius: 999px; cursor: pointer;
+  font-size: 14px; background: var(--card);
+}
+.theme-chip input { position: absolute; opacity: 0; pointer-events: none; }
+.theme-chip:has(input:checked) { border-color: var(--accent-dark); box-shadow: 0 0 0 2px rgba(43, 75, 255, .12); }
+.theme-dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(11, 18, 32, .12); }
+.chip-posture .theme-dot { background: #1a2f9e; }
+.chip-slate .theme-dot { background: #1f2933; }
+.chip-forest .theme-dot { background: #14532d; }
+.chip-oxblood .theme-dot { background: #7f1d1d; }
+.chip-mono .theme-dot { background: #111111; }
+.theme-extras { display: grid; gap: 6px; margin-top: 14px; }
+.theme-extras label { font-size: 13px; font-weight: 600; }
+.theme-extras input[type="text"] { padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 10px; font: inherit; }
+.theme-extras input[type="file"] { font-size: 13px; }

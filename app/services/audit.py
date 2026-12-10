@@ -124,7 +124,11 @@ class AuditService:
                 "truncated": page.truncated,
             },
             "server": page.header("server"),
-            "verified_by": (self._verifications.record(target.key).method or "unknown"),
+            "verified_by": (
+                self._verifications.record(target.key).note
+                or self._verifications.record(target.key).method
+                or "unknown"
+            ),
             "user_agent": self._settings.user_agent,
         })
         if errors and not findings:

@@ -49,6 +49,22 @@ class Settings:
     # demo report on the author's own site). Left empty on a shared deployment.
     demo_targets: tuple[str, ...] = field(default_factory=lambda: _csv("POSTURE_DEMO_TARGETS"))
 
+    @property
+    def demo_entries(self) -> list[tuple[str, str]]:
+        """Operator-asserted targets, each with the basis for scanning it.
+
+        An entry is `host` or `host|note`. The note is what the report prints on
+        its ownership line, so a check made on someone else's instruction says
+        exactly that instead of implying a DNS proof that never happened.
+        """
+        entries = []
+        for raw in self.demo_targets:
+            host, _, note = raw.partition("|")
+            host = host.strip()
+            if host:
+                entries.append((host, note.strip()))
+        return entries
+
     user_agent: str = os.environ.get(
         "POSTURE_USER_AGENT",
         "PostureAudit/1.0 (+authorized security audit; contact via report page)",

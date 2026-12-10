@@ -67,7 +67,7 @@ class VerificationService:
     def seed_owner_domains(self) -> list[str]:
         """Mark the operator's own domains verified. Empty unless configured."""
         seeded = []
-        for entry in self._settings.demo_targets:
+        for entry, note in self._settings.demo_entries:
             try:
                 target = Target.parse(entry)
             except InvalidTarget:
@@ -78,7 +78,7 @@ class VerificationService:
                 status="verified",
                 method=METHOD_OWNER,
                 verified_at=datetime.now(timezone.utc).isoformat(),
-                note="Owner-asserted domain from POSTURE_DEMO_TARGETS",
+                note=note or "Owner-asserted domain from POSTURE_DEMO_TARGETS",
             ))
             seeded.append(target.key)
         return seeded

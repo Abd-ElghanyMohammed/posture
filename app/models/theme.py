@@ -156,3 +156,15 @@ def _clean_logo(value: str) -> str:
     if not value.startswith("data:image/"):
         return ""
     return value[:400_000]
+
+
+def theme_css(skin: Theme) -> str:
+    """The theme as a stylesheet body.
+
+    Colours are validated hex values, so the only thing this can emit is CSS.
+    """
+    return (
+        ":root{--accent:%s;--accent-dark:%s;}\n"
+        ".theme-rule{background:%s;}\n"
+        ".theme-band{background:%s;color:%s;}\n"
+    ) % (skin.accent, skin.primary, skin.primary, skin.primary, skin.header_ink)

@@ -8,6 +8,7 @@
   <meta name="author" content="{{ settings.author_name }}">
   <link rel="stylesheet" href="{{ url_for('static', path='app.css') }}">
   <link rel="icon" href="{{ url_for('static', path='favicon.svg') }}" type="image/svg+xml">
+  {% block head %}{% endblock %}
 </head>
 <body>
   <header class="topbar">

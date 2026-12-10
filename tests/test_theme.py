@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from app.models.report import Category, Finding, Report, Severity, Target
-from app.models.theme import BODY_MIN, LARGE_MIN, PRESETS, contrast_ratio, from_payload, preset
+from app.models.theme import BODY_MIN, LARGE_MIN, PRESETS, contrast_ratio, from_payload, preset, theme_css
 
 
 def test_every_preset_is_legible_and_printable():
@@ -43,3 +43,21 @@ def test_theme_does_not_touch_the_score():
     assert plain.score == themed.score
     assert [f.id for f in themed.findings] == ["HDR-010"]
     assert themed.theme_obj.id == "oxblood"
+
+
+def test_stylesheet_carries_the_palette_and_nothing_else():
+    css = theme_css(preset("forest"))
+    assert "--accent:#b45309" in css
+    assert ".theme-rule{background:#14532d;}" in css
+    assert "<" not in css and "{" in css
+    # a theme that failed validation never reaches this point; the values here
+    # are hex by construction, which is why no escaping is needed.
+    for theme in PRESETS:
+        assert theme_css(theme.resolved()).count(";") == 5
+
+
+def test_operator_targets_can_carry_their_basis():
+    from app.config import Settings
+
+    settings = Settings(demo_targets=("own.example", "client.example/auth/login|Directed by the site team"))
+    assert settings.demo_entries == [("own.example", ""), ("client.example/auth/login", "Directed by the site team")]
