@@ -220,7 +220,7 @@ a:hover { color: var(--accent); }
 /* ---------- report ---------- */
 .report-shell { padding: 2.5rem 0 4rem; }
 .report-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 2rem; flex-wrap: wrap; }
-.report-title { margin: 0 0 .4rem; font-size: clamp(1.5rem, 3vw, 2rem); letter-spacing: -.02em; overflow-wrap: anywhere; }
+.report-title { margin: 0 0 .4rem; font-size: clamp(1.5rem, 3vw, 2rem); letter-spacing: -.02em; word-break: normal; }
 .report-meta { margin: 0; color: var(--muted); font-size: .875rem; }
 .report-actions { display: flex; gap: .6rem; }
 
@@ -265,6 +265,7 @@ a:hover { color: var(--accent); }
 .sev-info .sev-count { color: #cbd5e1; }
 
 .overview { margin-bottom: 2.5rem; }
+.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 12px; }
 .overview h2 { font-size: 1.15rem; margin: 0 0 .9rem; }
 .overview-table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; font-size: .9rem; }
 .overview-table th, .overview-table td { padding: .7rem 1rem; text-align: left; border-bottom: 1px solid var(--line); }
@@ -358,6 +359,12 @@ a:hover { color: var(--accent); }
 
 @media (max-width: 560px) {
   .shell { width: min(1080px, 100% - 2rem); }
+  .overview-table { font-size: .78rem; }
+  .overview-table th, .overview-table td { padding: .5rem .55rem; }
+  .overview-table th { font-size: .6rem; letter-spacing: .05em; }
+  .report-title { font-size: 1.3rem; }
+  .score-value { font-size: 2rem; }
+  .finding { padding: 1rem 1.05rem; }
   .hero { padding: 3rem 0 2.5rem; }
   .target-form { border-radius: 16px; flex-direction: column; }
   .target-form button { width: 100%; }

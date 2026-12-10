@@ -36,6 +36,14 @@ def format_remediation(text: str) -> Markup:
     return Markup("".join(blocks))
 
 
+def breakable(value: str) -> Markup:
+    """Let a long URL wrap at its slashes and dots instead of mid-word."""
+    escaped = str(escape(value))
+    for separator in ("/", ".", "-", "_", "?"):
+        escaped = escaped.replace(separator, separator + "<wbr>")
+    return Markup(escaped)
+
+
 def format_datetime(value: datetime) -> str:
     return value.strftime("%d %b %Y, %H:%M UTC")
 
@@ -43,3 +51,4 @@ def format_datetime(value: datetime) -> str:
 def register_filters(env) -> None:  # noqa: ANN001 - jinja environment
     env.filters["remediation"] = format_remediation
     env.filters["datetime"] = format_datetime
+    env.filters["breakable"] = breakable

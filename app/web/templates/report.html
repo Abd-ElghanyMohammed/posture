@@ -9,7 +9,7 @@
     <div class="report-top">
       <div>
         <p class="eyebrow">Security audit report</p>
-        <h1 class="report-title">{{ report.target.url }}</h1>
+        <h1 class="report-title">{{ report.target.url|breakable }}</h1>
         <p class="report-meta">
           Scanned {{ report.scanned_at|datetime }} · Report <span class="mono">{{ report.id }}</span>
           · Prepared by <a href="{{ settings.author_url }}">{{ settings.author_name }}</a>
@@ -46,6 +46,7 @@
 
     <section class="overview">
       <h2>Findings by area</h2>
+      <div class="table-scroll">
       <table class="overview-table">
         <thead>
           <tr><th>Area</th><th class="num">Critical</th><th class="num">High</th><th class="num">Medium</th><th class="num">Low</th><th class="num">Info</th></tr>
@@ -61,6 +62,7 @@
           {% endfor %}
         </tbody>
       </table>
+      </div>
     </section>
 
     {% for area, items in grouped.items() %}
