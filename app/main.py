@@ -45,6 +45,9 @@ def create_app(settings=default_settings) -> FastAPI:
 
     app.mount("/static", StaticFiles(directory=str(WEB_DIR / "static")), name="static")
     app.include_router(pages.router)
+    built = Path(__file__).resolve().parent / "web" / "static" / "app"
+    if built.exists():
+        app.mount("/app", StaticFiles(directory=str(built), html=True), name="app")
     app.include_router(api.router)
     app.add_exception_handler(PostureError, posture_error_handler)
 

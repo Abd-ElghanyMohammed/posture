@@ -1,8 +1,10 @@
 """Server-rendered pages: the landing page and the report."""
 from __future__ import annotations
 
+from pathlib import Path
+
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 
 from app.core.errors import NotFound
 from app.export.pdf import build_pdf
@@ -13,6 +15,9 @@ from app.web.format import SEVERITIES
 
 router = APIRouter()
 
+# The Vite build lands here; until it exists the Jinja page is served.
+BUILT_APP = Path(__file__).resolve().parents[1] / "static" / "app"
+
 
 def _templates(request: Request):
     return request.app.state.templates
@@ -20,6 +25,9 @@ def _templates(request: Request):
 
 @router.get("/", response_class=HTMLResponse)
 async def index(request: Request, services: Services = Depends(get_services)):
+    built = BUILT_APP / "index.html"
+    if built.exists():
+        return FileResponse(built)
     verified = services.domains.all_verified()
     demo_hosts = {Target.parse(entry).host for entry, _note in services.settings.demo_entries}
     return _templates(request).TemplateResponse(

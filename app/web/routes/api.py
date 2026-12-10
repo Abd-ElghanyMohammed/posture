@@ -87,6 +87,15 @@ async def create_audit(body: AuditBody, services: Services = Depends(get_service
         "mode": report.mode,
         "theme": report.theme.get("id") if report.theme else None,
         "findings": len(report.findings),
+        "items": [
+            {
+                "id": finding.id,
+                "title": finding.title,
+                "severity": finding.severity.value,
+                "category": finding.category.value,
+            }
+            for finding in report.findings
+        ],
     }
 
 

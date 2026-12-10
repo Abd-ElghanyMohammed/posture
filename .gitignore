@@ -9,3 +9,4 @@ data/
 .vercel
 .env*
 node_modules/
+app/web/static/app/
