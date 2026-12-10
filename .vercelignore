@@ -1,0 +1,5 @@
+tests/
+frontend/node_modules/
+portfolio/
+*.pdf
+data/
